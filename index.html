@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Spade Beams</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body class="halo-on">
+    <svg id="halo-def" class="halo-def" width="0" height="0" aria-hidden="true"></svg>
+    <div id="app">
+      <canvas id="renderCanvas"></canvas>
+
+      <div id="game-ui">
+        <div id="hud">
+          <div id="score">SCORE 0</div>
+          <div id="wave">OLEADA —</div>
+          <div id="hint">WASD / flechas · espacio · arrastra para mover · F3 debug</div>
+          <aside id="filter-menu">
+            <header class="filter-menu-bar">
+              <button type="button" id="filter-menu-toggle" aria-expanded="true">Filtro</button>
+              <label class="check">
+                <input id="halo-toggle" type="checkbox" checked />
+                Activo
+              </label>
+            </header>
+            <div id="filter-fields" class="fields">
+              <p class="lab-note">En vivo sobre el campo, las estrellas, los sprites y el texto.</p>
+              <label class="stack">
+                Fuerza del halo <span id="halo-fuerza-val">3 · spread 1.50</span>
+                <input id="halo-fuerza" type="range" min="1" max="8" step="1" value="3" />
+              </label>
+              <label class="stack">
+                Oscuridad <span id="halo-oscuridad-val">80%</span>
+                <input id="halo-oscuridad" type="range" min="0" max="100" step="1" value="80" />
+              </label>
+              <label class="check">
+                <input id="halo-portamano" type="checkbox" />
+                Por tamaño
+              </label>
+              <label class="stack">
+                Oscuridad pequeña <span id="halo-pequena-val">100%</span>
+                <input id="halo-pequena" type="range" min="0" max="100" step="1" value="100" disabled />
+              </label>
+              <label class="stack">
+                Oscuridad grande <span id="halo-grande-val">30%</span>
+                <input id="halo-grande" type="range" min="0" max="100" step="1" value="30" disabled />
+              </label>
+              <label class="stack">
+                Color del halo <span id="halo-color-val">100%</span>
+                <input id="halo-color" type="range" min="0" max="100" step="1" value="100" />
+              </label>
+              <label class="stack">
+                Entrada <span id="halo-entrada-val">0.00 px</span>
+                <input id="halo-entrada" type="range" min="0" max="3" step="0.01" value="0" />
+              </label>
+              <label class="check">
+                <input id="halo-invertido" type="checkbox" />
+                Color invertido
+              </label>
+              <button type="button" id="halo-reset">Restablecer</button>
+            </div>
+          </aside>
+          <div id="hud-links">
+            <a href="/editor" data-route="editor" id="editor-link">Editor de niveles</a>
+            <a href="/lab" data-route="lab" id="lab-link">Laboratorio</a>
+            <a href="/melody" data-route="melody" id="melody-link">Melodía</a>
+            <a href="/sprites" data-route="sprites" id="sprites-link">Sprites</a>
+            <a href="/shots" data-route="shots" id="shots-link">Disparos</a>
+            <a href="/trails" data-route="trails" id="trails-link">Estelas</a>
+            <a href="/simbolos" data-route="symbols" id="symbols-link">Símbolos</a>
+          </div>
+        </div>
+        <div id="overlay" hidden>
+          <h1 id="overlay-title">GAME OVER</h1>
+          <p id="final-score"></p>
+          <p id="overlay-hint">Toca o pulsa espacio para reiniciar</p>
+        </div>
+      </div>
+
+      <div id="debug-overlay" hidden>
+        <div id="debug-fps">FPS —</div>
+        <div id="debug-frame">frame —</div>
+        <div id="debug-pauses">hitch —</div>
+        <div id="debug-memory">memoria —</div>
+        <div id="debug-entities">trenes —</div>
+        <div id="debug-markers">markers —</div>
+        <div id="debug-mode">modo normal</div>
+        <pre id="debug-logs">sin eventos</pre>
+        <div id="debug-keys">F3 overlay · G forzar GC · R reporte · F4 modo · L auto-log</div>
+      </div>
+
+      <div id="editor-ui" hidden>
+        <div id="editor-toolbar">
+          <a href="/" data-route="game">Jugar</a>
+          <a href="/lab" data-route="lab">Laboratorio</a>
+          <a href="/melody" data-route="melody">Melodía</a>
+          <a href="/sprites" data-route="sprites">Sprites</a>
+          <a href="/shots" data-route="shots">Disparos</a>
+          <a href="/trails" data-route="trails">Estelas</a>
+          <button type="button" data-action="play">Jugar este nivel</button>
+          <button type="button" data-action="simulate">Simular oleadas</button>
+          <span id="editor-hint">Clic en el campo para añadir puntos · arrastra los amarillos para moverlos · F3 debug</span>
+        </div>
+
+        <aside id="editor-panel">
+          <header class="editor-head">
+            <h1>Editor de niveles</h1>
+            <label class="stack">
+              Nombre
+              <input id="level-name" type="text" maxlength="64" />
+            </label>
+            <div class="row">
+              <button type="button" data-action="new">Nuevo</button>
+              <button type="button" data-action="reset">Nivel de muestra</button>
+            </div>
+            <p id="editor-status">Diseña rutas, trenes y oleadas.</p>
+          </header>
+
+          <section>
+            <h2>Rutas</h2>
+            <div id="path-list" class="list"></div>
+            <div class="row">
+              <select id="new-path-type">
+                <option value="linear">Lineal</option>
+                <option value="sinusoidal">Senoidal</option>
+                <option value="cyclic">Cíclico</option>
+                <option value="waypoint">Waypoints</option>
+              </select>
+              <button type="button" data-action="add-path">Añadir ruta</button>
+              <button type="button" class="danger" data-action="delete-path">Quitar</button>
+            </div>
+            <div id="path-fields" class="fields">
+              <label class="stack">Id<input id="path-id" type="text" /></label>
+              <label class="stack">
+                Tipo
+                <select id="path-type">
+                  <option value="linear">Lineal</option>
+                  <option value="sinusoidal">Senoidal</option>
+                  <option value="cyclic">Cíclico</option>
+                  <option value="waypoint">Waypoints</option>
+                </select>
+              </label>
+              <label class="stack">Duración (s)<input id="path-duration" type="number" min="0.2" step="0.1" /></label>
+              <label class="check"><input id="path-loop" type="checkbox" /> Loop</label>
+              <div id="extra-sine" class="row">
+                <label class="stack">Amplitud<input id="path-amplitude" type="number" step="0.1" /></label>
+                <label class="stack">Frecuencia<input id="path-frequency" type="number" step="0.1" /></label>
+              </div>
+              <div id="extra-cyclic" class="row">
+                <label class="stack">Radio X<input id="path-radius-x" type="number" step="0.1" /></label>
+                <label class="stack">Radio Y<input id="path-radius-y" type="number" step="0.1" /></label>
+              </div>
+              <h3>Puntos</h3>
+              <div id="point-list"></div>
+            </div>
+          </section>
+
+          <section>
+            <h2>Oleadas</h2>
+            <div id="wave-list" class="list"></div>
+            <div class="row">
+              <button type="button" data-action="add-wave">Añadir oleada</button>
+              <button type="button" class="danger" data-action="delete-wave">Quitar</button>
+            </div>
+            <div id="wave-fields" class="fields">
+              <label class="stack">Retraso inicial (s)<input id="wave-start" type="number" min="0" step="0.1" /></label>
+              <label class="stack">Pausa al completar (s)<input id="wave-gap" type="number" min="0" step="0.1" /></label>
+            </div>
+          </section>
+
+          <section>
+            <h2>Trenes</h2>
+            <div id="train-list" class="list"></div>
+            <div class="row">
+              <button type="button" data-action="add-train">Añadir tren</button>
+              <button type="button" class="danger" data-action="delete-train">Quitar</button>
+            </div>
+            <div id="train-fields" class="fields">
+              <label class="stack">Ruta<select id="train-path"></select></label>
+              <label class="stack">Eslabones<input id="train-count" type="number" min="1" max="32" step="1" /></label>
+              <label class="stack">
+                Separación
+                <input id="train-spacing" type="range" min="0.02" max="0.4" step="0.01" />
+              </label>
+              <label class="stack">Separación (valor)<input id="train-spacing-num" type="number" min="0.02" max="0.4" step="0.01" /></label>
+              <label class="stack">Intervalo entre trenes (s)<input id="train-interval" type="number" min="0.05" step="0.05" /></label>
+              <label class="stack">Máx. trenes<input id="train-max" type="number" min="1" step="1" /></label>
+              <label class="stack">Velocidad<input id="train-speed" type="number" min="0.05" step="0.05" /></label>
+              <label class="stack">Salud por eslabón<input id="train-health" type="number" min="1" step="1" /></label>
+              <label class="stack">Delay (s)<input id="train-delay" type="number" min="0" step="0.1" /></label>
+              <label class="stack">Duración (vacío = infinito)<input id="train-duration" type="number" min="0.1" step="0.1" /></label>
+            </div>
+          </section>
+
+          <section>
+            <h2>JSON</h2>
+            <textarea id="json-view" spellcheck="false"></textarea>
+            <div class="row">
+              <button type="button" data-action="apply-json">Aplicar JSON</button>
+              <button type="button" data-action="export">Exportar</button>
+              <button type="button" data-action="import">Importar</button>
+            </div>
+            <input id="file-import" type="file" accept="application/json,.json" hidden />
+          </section>
+        </aside>
+      </div>
+
+      <div id="lab-ui" hidden>
+        <div id="lab-toolbar">
+          <a href="/" data-route="game">Jugar</a>
+          <a href="/editor" data-route="editor">Editor</a>
+          <a href="/melody" data-route="melody">Melodía</a>
+          <a href="/sprites" data-route="sprites">Sprites</a>
+          <a href="/shots" data-route="shots">Disparos</a>
+          <a href="/trails" data-route="trails">Estelas</a>
+          <span id="lab-hint">El diamante crece el frame que le toca samplear. Los controles aplican a la cinta marcada.</span>
+        </div>
+        <aside id="lab-panel">
+          <header class="editor-head">
+            <h1>Laboratorio</h1>
+            <p id="lab-status">Serpenteo mueve. Desfase decide cuándo samplear.</p>
+          </header>
+          <section>
+            <h2>Cintas de prueba</h2>
+            <div id="lab-snake-list" class="list"></div>
+          </section>
+          <section>
+            <h2>Serpenteo</h2>
+            <p class="lab-note">Onda en el espacio. Cambia cómo se ve la cinta, no el reloj.</p>
+            <div class="fields">
+              <label class="stack">
+                Curva
+                <select id="lab-serpenteo">
+                  <option value="rigid">Sin onda (como el juego)</option>
+                  <option value="sine">Seno</option>
+                  <option value="double">Doble onda</option>
+                  <option value="full">Armónico</option>
+                  <option value="standing">Estacionaria</option>
+                  <option value="snake">Serpiente</option>
+                </select>
+              </label>
+              <label class="stack">
+                Amplitud <span id="lab-amp-val">0.90</span>
+                <input id="lab-amplitude" type="range" min="0" max="1.6" step="0.02" />
+              </label>
+              <label class="stack">
+                Tiempo de la onda <span id="lab-time-val">2.20</span>
+                <input id="lab-timescale" type="range" min="0.2" max="4" step="0.1" />
+              </label>
+            </div>
+          </section>
+          <section>
+            <h2>Desfase</h2>
+            <p class="lab-note">Min/max acotan el intervalo en ms reales. El regulador (ms) dice cada cuánto se vuelve a leer la curva. 16 ms ≈ 60 Hz.</p>
+            <div class="fields">
+              <label class="stack">
+                FPS mínimo <span id="lab-min-val">15</span>
+                <input id="lab-tick-min" type="range" min="8" max="60" step="1" />
+              </label>
+              <label class="stack">
+                FPS máximo <span id="lab-max-val">60</span>
+                <input id="lab-tick-max" type="range" min="8" max="60" step="1" />
+              </label>
+              <label class="stack">
+                Frecuencia del regulador <span id="lab-reg-val">17 ms · 60 Hz</span>
+                <input id="lab-tick-reg" type="range" min="16" max="250" step="1" />
+              </label>
+              <label class="stack">
+                Agudeza del pico <span id="lab-freq-val">2.0</span><span id="lab-stagger-val" hidden></span>
+                <input id="lab-tick-freq" type="range" min="0" max="3" step="0.1" />
+              </label>
+              <label class="stack">
+                Curva de esparcido
+                <select id="lab-tick-curve">
+                  <option value="flat">Plana (siempre el mínimo, juntos)</option>
+                  <option value="linear">Lineal (intervalo medio constante)</option>
+                  <option value="sine">Seno (máximo en 30 Hz)</option>
+                  <option value="ease">Suave (máximo suave en 30)</option>
+                </select>
+              </label>
+            </div>
+            <div id="lab-tick-line">
+              <p class="lab-note" id="lab-tick-line-cap">Cada columna es un frame. Encendido = le toca samplear.</p>
+              <div id="lab-tick-line-grid"></div>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <div id="melody-ui" hidden>
+        <div id="melody-toolbar">
+          <a href="/" data-route="game">Jugar</a>
+          <a href="/editor" data-route="editor">Editor</a>
+          <a href="/lab" data-route="lab">Laboratorio</a>
+          <a href="/sprites" data-route="sprites">Sprites</a>
+          <a href="/shots" data-route="shots">Disparos</a>
+          <a href="/trails" data-route="trails">Estelas</a>
+          <span id="melody-hint">Cada carril tiene un tono. Si dos trenes se solapan, el nuevo cambia de tono. El halo usa el mismo color.</span>
+        </div>
+        <aside id="melody-panel">
+          <header class="editor-head">
+            <h1>Lab de melodía</h1>
+            <p id="melody-status">Elige partitura o metrónomo. Dispara para alimentar el impulso.</p>
+          </header>
+          <section>
+            <h2>Reloj</h2>
+            <p class="lab-note">Frecuencia = pulso plano. Melodía = notas (altura + ritmo + silencios).</p>
+            <div class="fields">
+              <label class="stack">
+                Origen del pulso
+                <select id="mel-kind">
+                  <option value="melody">Melodía (partitura)</option>
+                  <option value="rate">Frecuencia (metrónomo)</option>
+                </select>
+              </label>
+              <label class="stack">
+                Partitura
+                <select id="mel-score"></select>
+              </label>
+              <label class="stack">
+                Tempo <span id="mel-bpm-val">112 BPM</span>
+                <input id="mel-bpm" type="range" min="48" max="180" step="1" />
+              </label>
+              <label class="stack">
+                Enemigos / s <span id="mel-rate-val">1.5</span>
+                <input id="mel-rate" type="range" min="0.4" max="4" step="0.1" />
+              </label>
+              <label class="check"><input id="mel-mute" type="checkbox" /> Silenciar tono</label>
+            </div>
+          </section>
+          <section>
+            <h2>Estabilidad</h2>
+            <p class="lab-note">1 = la partitura no se inmuta. 0 = matar acelera, el daño atrasa y desplaza el carril.</p>
+            <div class="fields">
+              <label class="stack">
+                Estabilidad <span id="mel-stab-val">0.70</span>
+                <input id="mel-stability" type="range" min="0" max="1" step="0.05" />
+              </label>
+              <label class="stack">
+                Memoria del impulso <span id="mel-decay-val">4.0 s</span>
+                <input id="mel-decay" type="range" min="0.8" max="10" step="0.2" />
+              </label>
+              <div class="mel-meter">
+                <span>Impulso</span>
+                <div id="mel-impulse-track"><i id="mel-impulse-fill"></i></div>
+              </div>
+            </div>
+          </section>
+          <section>
+            <h2>Partitura</h2>
+            <p class="lab-note" id="mel-roll-cap">Cada fila es un carril. El recuadro sigue la nota actual.</p>
+            <div id="mel-roll"></div>
+          </section>
+        </aside>
+      </div>
+
+      <div id="sprites-ui" hidden>
+        <div id="sprites-toolbar">
+          <a href="/" data-route="game">Jugar</a>
+          <a href="/editor" data-route="editor">Editor</a>
+          <a href="/lab" data-route="lab">Laboratorio</a>
+          <a href="/melody" data-route="melody">Melodía</a>
+          <a href="/shots" data-route="shots">Disparos</a>
+          <a href="/trails" data-route="trails">Estelas</a>
+          <span id="sprites-hint">Izquierda = jugador. Derecha = enemigo. 100% es el tamaño del juego.</span>
+        </div>
+        <aside id="sprites-panel">
+          <header class="editor-head">
+            <h1>Sprites</h1>
+            <p id="sprites-status">Asigna un clip a cada elemento.</p>
+          </header>
+          <section>
+            <h2>Jugador</h2>
+            <p class="lab-note">Qué animación usa la nave y cómo mira.</p>
+            <div class="fields">
+              <label class="stack">
+                Clip
+                <select id="spr-player-clip" data-slot="player" data-field="clip"></select>
+              </label>
+              <label class="stack">
+                Tamaño <span id="spr-player-scale-val">100%</span>
+                <input
+                  id="spr-player-scale"
+                  type="range"
+                  min="25"
+                  max="300"
+                  step="5"
+                  value="100"
+                  data-slot="player"
+                  data-field="scale"
+                />
+              </label>
+              <p class="lab-note">Rotación</p>
+              <div class="row spr-angles">
+                <button type="button" data-slot="player" data-field="rotation" data-angle="0">0°</button>
+                <button type="button" data-slot="player" data-field="rotation" data-angle="90">90°</button>
+                <button type="button" data-slot="player" data-field="rotation" data-angle="180">180°</button>
+                <button type="button" data-slot="player" data-field="rotation" data-angle="270">270°</button>
+              </div>
+            </div>
+          </section>
+          <section>
+            <h2>Enemigo</h2>
+            <p class="lab-note">Los trenes instanciados leen este clip.</p>
+            <div class="fields">
+              <label class="stack">
+                Clip
+                <select id="spr-enemy-clip" data-slot="enemy" data-field="clip"></select>
+              </label>
+              <label class="stack">
+                Tamaño <span id="spr-enemy-scale-val">100%</span>
+                <input
+                  id="spr-enemy-scale"
+                  type="range"
+                  min="25"
+                  max="300"
+                  step="5"
+                  value="100"
+                  data-slot="enemy"
+                  data-field="scale"
+                />
+              </label>
+              <p class="lab-note">Rotación</p>
+              <div class="row spr-angles">
+                <button type="button" data-slot="enemy" data-field="rotation" data-angle="0">0°</button>
+                <button type="button" data-slot="enemy" data-field="rotation" data-angle="90">90°</button>
+                <button type="button" data-slot="enemy" data-field="rotation" data-angle="180">180°</button>
+                <button type="button" data-slot="enemy" data-field="rotation" data-angle="270">270°</button>
+              </div>
+            </div>
+          </section>
+          <section>
+            <div class="row">
+              <button type="button" data-action="reset-sprites">Restablecer</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <div id="shots-ui" hidden>
+        <div id="shots-toolbar">
+          <a href="/" data-route="game">Jugar</a>
+          <a href="/editor" data-route="editor">Editor</a>
+          <a href="/lab" data-route="lab">Laboratorio</a>
+          <a href="/melody" data-route="melody">Melodía</a>
+          <a href="/sprites" data-route="sprites">Sprites</a>
+          <a href="/trails" data-route="trails">Estelas</a>
+          <span id="shots-hint">La nave se mece sola. Con Pilotear, la controlas como en la partida.</span>
+        </div>
+        <aside id="shots-panel">
+          <header class="editor-head">
+            <h1>Disparos</h1>
+            <p id="shots-status">Elige una familia.</p>
+          </header>
+          <section>
+            <h2>Recetas</h2>
+            <div id="shot-list" class="list"></div>
+            <div class="row">
+              <button type="button" data-action="add">Añadir copia</button>
+              <button type="button" class="danger" data-action="remove">Quitar</button>
+            </div>
+          </section>
+          <section>
+            <h2>Capas</h2>
+            <p class="lab-note">Varias capas disparan a la vez (láser + proyectil, etc.). Editas la capa marcada.</p>
+            <div id="shot-layer-list" class="list"></div>
+            <div class="row">
+              <button type="button" data-action="add-layer">Añadir capa</button>
+              <button type="button" class="danger" data-action="remove-layer">Quitar capa</button>
+            </div>
+          </section>
+          <section>
+            <h2>Partida</h2>
+            <p class="lab-note">La receta marcada pasa a ser el disparo de Jugar. Se guarda en el navegador.</p>
+            <p id="shot-default-status" class="lab-note">Disparo actual: Línea (fábrica)</p>
+            <div class="row">
+              <button type="button" data-action="use-default">Usar en el juego</button>
+              <button type="button" class="danger" data-action="clear-default">Restablecer línea</button>
+            </div>
+          </section>
+          <section>
+            <h2>Nave</h2>
+            <label class="check">
+              <input id="shot-pilot" type="checkbox" />
+              Pilotear
+            </label>
+            <p class="lab-note">La nave ya se ve siempre. Con Pilotear: clic en el campo, WASD/flechas o arrastre. Espacio o contacto dispara; lo ya disparado no la sigue.</p>
+          </section>
+          <section>
+            <h2>Boca</h2>
+            <p class="lab-note">Dos cañones por lado + centro. Manual: −1 izquierda … 0 centro … +1 derecha.</p>
+            <div class="fields">
+              <label class="stack">
+                Origen
+                <select id="shot-muzzle"></select>
+              </label>
+              <label class="stack" id="shot-muzzle-along-wrap">
+                Posición
+                <span id="shot-muzzle-along-val">0.00</span>
+                <input id="shot-muzzle-along" type="range" min="-1" max="1" step="0.02" value="0" />
+                <input id="shot-muzzle-along-num" type="number" min="-1" max="1" step="0.02" value="0" />
+              </label>
+            </div>
+          </section>
+          <section>
+            <h2>Patrón</h2>
+            <p class="lab-note">Láser = proyectil fino y muy largo que viaja (Largo/Grosor en Forma). Anillo, cruz, espiral y dispersión no usan apertura clásica.</p>
+            <div class="fields">
+              <label class="stack">
+                Tipo
+                <select id="shot-pattern"></select>
+              </label>
+              <label class="stack" id="shot-count-wrap">
+                Cantidad <span id="shot-count-val">7</span>
+                <input id="shot-count" type="range" min="1" max="12" step="1" value="7" />
+              </label>
+              <label class="stack" id="shot-spread-wrap">
+                Apertura <span id="shot-spread-val">22°</span>
+                <input id="shot-spread" type="range" min="0" max="70" step="1" value="22" />
+              </label>
+              <label class="stack" id="shot-pat-width-wrap">
+                <span id="shot-pat-width-label">Anchura</span> <span id="shot-pat-width-val">0.40</span>
+                <input id="shot-pat-width" type="range" min="0" max="8" step="0.05" value="0.4" />
+              </label>
+              <label class="stack" id="shot-twist-wrap">
+                <span id="shot-twist-label">Giro</span> <span id="shot-twist-val">0.0</span>
+                <input id="shot-twist" type="range" min="0" max="18" step="0.02" value="0" />
+              </label>
+              <label class="stack">
+                Sesgo <span id="shot-bias-val">0.00</span>
+                <input id="shot-bias" type="range" min="-1" max="1" step="0.02" value="0" />
+              </label>
+            </div>
+          </section>
+          <section>
+            <h2>Forma</h2>
+            <div class="fields">
+              <label class="stack">
+                Nombre receta
+                <input id="shot-name" type="text" maxlength="32" />
+              </label>
+              <label class="stack">
+                Nombre capa
+                <input id="shot-layer-name" type="text" maxlength="32" />
+              </label>
+              <label class="stack">
+                Tinta
+                <select id="shot-ink"></select>
+              </label>
+              <label class="stack">
+                Sprite
+                <select id="shot-sprite"></select>
+              </label>
+              <p class="lab-note">Incluye PixelProjectiles y estilos guardados desde /trails.</p>
+              <label class="stack">
+                Largo <span id="shot-length-val">0.92</span>
+                <input id="shot-length" type="range" min="0.16" max="4" step="0.02" value="0.92" />
+              </label>
+              <label class="stack">
+                Grosor <span id="shot-width-val">0.045</span>
+                <input id="shot-width" type="range" min="0.02" max="2" step="0.005" value="0.045" />
+              </label>
+              <label class="stack">
+                Resplandor <span id="shot-glow-val">2.2</span>
+                <input id="shot-glow" type="range" min="0" max="3" step="0.1" value="2.2" />
+              </label>
+              <label class="stack">
+                Chispas <span id="shot-sparks-val">2</span>
+                <input id="shot-sparks" type="range" min="0" max="4" step="1" value="2" />
+              </label>
+            </div>
+          </section>
+          <section>
+            <h2>Cinta</h2>
+            <p class="lab-note">Ritmo de la capa activa. Separación: deslizador, número, o clic en el valor para subir el tope.</p>
+            <div class="fields">
+              <label class="stack">
+                Velocidad <span id="shot-speed-val">16.0</span>
+                <input id="shot-speed" type="range" min="4" max="32" step="0.5" value="16" />
+              </label>
+              <label class="stack">
+                Separación
+                <span id="shot-spacing-val" class="range-cap" title="Clic para subir el límite del deslizador">0.26</span>
+                <input id="shot-spacing" type="range" min="0.08" max="4" step="0.02" value="0.26" />
+                <input id="shot-spacing-num" type="number" min="0.08" max="20" step="0.02" value="0.26" />
+              </label>
+            </div>
+          </section>
+          <section>
+            <h2>Aura</h2>
+            <p class="lab-note">Solo esta capa. Vacío = sin estela de luz.</p>
+            <div class="fields">
+              <label class="stack">
+                Estilo
+                <select id="shot-aura"></select>
+              </label>
+            </div>
+          </section>
+          <section>
+            <h2>Nacimiento</h2>
+            <p class="lab-note">Fuego, o luz por patrones (rayos, abanico, cáustica, racha, nova). No solo círculos. Va al juego con la receta.</p>
+            <div class="fields">
+              <label class="stack">
+                Efecto
+                <select id="shot-birth"></select>
+              </label>
+            </div>
+          </section>
+          <section>
+            <h2>Dibujo</h2>
+            <p class="lab-note">El giro se suma al rumbo. La casilla conserva el alto y el ancho del PNG.</p>
+            <div class="fields">
+              <label class="stack">
+                Giro sprite <span id="shot-turn-val">0°</span>
+                <input id="shot-turn" type="range" min="0" max="359" step="1" value="0" />
+              </label>
+              <label class="check">
+                <input id="shot-aspect" type="checkbox" checked />
+                Mantener proporción
+              </label>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <div id="trails-ui" hidden>
+        <div id="trails-toolbar">
+          <a href="/" data-route="game">Jugar</a>
+          <a href="/editor" data-route="editor">Editor</a>
+          <a href="/lab" data-route="lab">Laboratorio</a>
+          <a href="/melody" data-route="melody">Melodía</a>
+          <a href="/sprites" data-route="sprites">Sprites</a>
+          <a href="/shots" data-route="shots">Disparos</a>
+          <span id="trails-hint">La cabeza cruza el campo. La estela es el rastro, no el disparo.</span>
+        </div>
+        <aside id="trails-panel">
+          <header class="editor-head">
+            <h1>Estelas</h1>
+            <p id="trails-status">Elige una estela.</p>
+          </header>
+          <section>
+            <h2>Recetas</h2>
+            <div id="trail-list" class="list"></div>
+            <div class="row">
+              <button type="button" data-action="add">Añadir copia</button>
+              <button type="button" class="danger" data-action="remove">Quitar</button>
+            </div>
+          </section>
+          <section>
+            <h2>Biblioteca</h2>
+            <p class="lab-note">Guardar deja la receta en el navegador. En /shots aparece como estilo de disparo.</p>
+            <div class="row">
+              <button type="button" data-action="save">Guardar</button>
+              <button type="button" class="danger" data-action="unsave">Olvidar</button>
+            </div>
+          </section>
+          <section>
+            <h2>Forma</h2>
+            <p class="lab-note">Proyectil = silueta. PixelProjectiles sustituye la cabeza por un sprite del pack. Geometría deja la silueta.</p>
+            <div class="fields">
+              <label class="stack">
+                Nombre
+                <input id="trail-name" type="text" maxlength="32" />
+              </label>
+              <label class="stack">
+                Tinta
+                <select id="trail-ink"></select>
+              </label>
+              <label class="stack">
+                Proyectil
+                <select id="trail-head-shape"></select>
+              </label>
+              <label class="stack">
+                PixelProjectiles
+                <select id="trail-head-clip"></select>
+              </label>
+              <label class="check">
+                <input id="trail-solo" type="checkbox" />
+                Solo proyectil + glow
+              </label>
+              <label class="stack">
+                Largo <span id="trail-length-val">4.40</span>
+                <input id="trail-length" type="range" min="0.3" max="8" step="0.05" value="4.4" />
+              </label>
+              <label class="stack">
+                Grosor <span id="trail-width-val">0.180</span>
+                <input id="trail-width" type="range" min="0.02" max="0.5" step="0.005" value="0.18" />
+              </label>
+              <label class="stack">
+                Punta <span id="trail-taper-val">0.92</span>
+                <input id="trail-taper" type="range" min="0" max="1" step="0.01" value="0.92" />
+              </label>
+              <label class="stack">
+                Desvanecido <span id="trail-fade-val">0.82</span>
+                <input id="trail-fade" type="range" min="0" max="1" step="0.01" value="0.82" />
+              </label>
+              <label class="stack">
+                Resplandor <span id="trail-glow-val">1.6</span>
+                <input id="trail-glow" type="range" min="0" max="3" step="0.1" value="1.6" />
+              </label>
+              <label class="stack">
+                Cabeza <span id="trail-head-val">1.15</span>
+                <input id="trail-head" type="range" min="0" max="2" step="0.05" value="1.15" />
+              </label>
+              <label class="stack">
+                Fuego <span id="trail-fire-val">8</span>
+                <input id="trail-fire" type="range" min="0" max="16" step="1" value="8" />
+              </label>
+            </div>
+          </section>
+          <section>
+            <h2>Cruce</h2>
+            <p class="lab-note">La velocidad solo mueve la cabeza. TrailMesh enciende la cola de fuego y apaga la cinta de quads.</p>
+            <div class="fields">
+              <label class="stack">
+                Velocidad <span id="trail-speed-val">9.0</span>
+                <input id="trail-speed" type="range" min="4" max="28" step="0.5" value="9" />
+              </label>
+              <label class="check">
+                <input id="trail-native" type="checkbox" />
+                TrailMesh
+              </label>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <div id="symbols-ui" hidden>
+        <div id="symbols-toolbar">
+          <a href="/" data-route="game">Jugar</a>
+          <span id="symbols-hint">Dibuja en el campo. Cada pieza se queda quieta.</span>
+        </div>
+        <aside id="symbols-panel">
+          <header class="editor-head">
+            <h1>Símbolos</h1>
+            <p id="symbols-status">Símbolo · 0 piezas</p>
+          </header>
+          <section>
+            <h2>Símbolos</h2>
+            <div id="symbol-list" class="list"></div>
+            <div class="row">
+              <button type="button" data-action="add">Añadir</button>
+              <button type="button" class="danger" data-action="remove">Quitar</button>
+            </div>
+          </section>
+          <section>
+            <h2>Dibujo</h2>
+            <p class="lab-note">Círculo, línea, estrella y trazo. SVG añade path, círculo, línea y rect al símbolo.</p>
+            <div class="fields">
+              <label class="stack">
+                Nombre
+                <input id="symbol-name" type="text" maxlength="32" />
+              </label>
+            </div>
+            <div class="row">
+              <button type="button" data-tool="circle">Círculo</button>
+              <button type="button" data-tool="line">Línea</button>
+              <button type="button" data-tool="star">Estrella</button>
+              <button type="button" data-tool="stroke">Trazo</button>
+              <button type="button" data-tool="move">Mover</button>
+              <button type="button" data-tool="erase">Borrar</button>
+            </div>
+            <div class="row">
+              <button type="button" data-action="svg">Añadir SVG</button>
+              <input id="symbol-svg" type="file" accept=".svg,image/svg+xml" hidden />
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+    <script type="module" src="/src/orquestador/main.ts"></script>
+  </body>
+</html>

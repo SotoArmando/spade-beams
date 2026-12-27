@@ -1,0 +1,720 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #02040a;
+}
+
+#renderCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+}
+
+#hud {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 16px;
+  color: #d6f6ff;
+  text-shadow: 0 0 8px #19e7ff;
+}
+
+#score {
+  font-size: clamp(1.1rem, 4vw, 1.6rem);
+  letter-spacing: 0.16em;
+  font-weight: 700;
+}
+
+#wave {
+  margin-top: 4px;
+  letter-spacing: 0.12em;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+#hint {
+  margin-top: 6px;
+  opacity: 0.7;
+  font-size: 0.8rem;
+}
+
+.halo-def {
+  position: absolute;
+}
+
+body.halo-on #renderCanvas {
+  filter: var(--halo-scene);
+}
+
+body.halo-on #score,
+body.halo-on #wave,
+body.halo-on #overlay h1 {
+  overflow: visible;
+  filter: var(--halo-filter);
+  text-shadow: none;
+}
+
+#filter-menu {
+  position: absolute;
+  top: calc(240px + env(safe-area-inset-top));
+  right: 16px;
+  z-index: 4;
+  width: min(260px, calc(100% - 32px));
+  max-height: calc(100% - 256px - env(safe-area-inset-top));
+  overflow: auto;
+  pointer-events: auto;
+  padding: 10px 12px 12px;
+  color: #d6f6ff;
+  text-shadow: none;
+  background: rgba(2, 10, 18, 0.88);
+  border: 1px solid #2c6f88;
+  font-size: 0.8rem;
+}
+
+.filter-menu-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -10px -12px 0;
+  padding: 10px 12px;
+  background: rgba(2, 10, 18, 0.96);
+}
+
+#filter-menu-toggle,
+#halo-reset {
+  font: inherit;
+  color: #7af6ff;
+  letter-spacing: 0.08em;
+  background: rgba(2, 10, 18, 0.72);
+  border: 1px solid #2c6f88;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+#filter-menu .check {
+  margin: 0;
+  cursor: pointer;
+}
+
+#filter-menu .fields {
+  margin-top: 10px;
+}
+
+#filter-menu.is-collapsed .fields {
+  display: none;
+}
+
+#filter-menu input[type="range"] {
+  width: 100%;
+  accent-color: #19e7ff;
+}
+
+#filter-menu input:disabled {
+  opacity: 0.35;
+}
+
+#hud-links {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+#editor-link,
+#lab-link,
+#melody-link,
+#sprites-link,
+#shots-link,
+#trails-link {
+  color: #7af6ff;
+  text-decoration: none;
+  letter-spacing: 0.08em;
+  font-size: 0.8rem;
+  border: 1px solid #2c6f88;
+  padding: 6px 10px;
+  background: rgba(2, 10, 18, 0.55);
+}
+
+#editor-link:hover,
+#lab-link:hover,
+#melody-link:hover,
+#sprites-link:hover,
+#shots-link:hover,
+#trails-link:hover {
+  background: rgba(20, 70, 90, 0.7);
+}
+
+#overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  background: rgba(2, 4, 10, 0.72);
+  color: #fff;
+  text-align: center;
+}
+
+#overlay[hidden] {
+  display: none;
+}
+
+#overlay h1 {
+  margin: 0;
+  letter-spacing: 0.2em;
+  color: #7af6ff;
+}
+
+#game-ui[hidden],
+#editor-ui[hidden],
+#lab-ui[hidden],
+#melody-ui[hidden],
+#sprites-ui[hidden],
+#shots-ui[hidden],
+#trails-ui[hidden],
+#symbols-ui[hidden] {
+  display: none;
+}
+
+#editor-ui,
+#lab-ui,
+#melody-ui,
+#sprites-ui,
+#shots-ui,
+#trails-ui,
+#symbols-ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #d6f6ff;
+}
+
+#editor-toolbar,
+#lab-toolbar,
+#melody-toolbar,
+#sprites-toolbar,
+#shots-toolbar,
+#trails-toolbar,
+#symbols-toolbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: min(380px, 100%);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: calc(10px + env(safe-area-inset-top)) 12px 8px;
+  pointer-events: auto;
+}
+
+#editor-toolbar a,
+#editor-toolbar button,
+#lab-toolbar a,
+#melody-toolbar a,
+#sprites-toolbar a,
+#shots-toolbar a,
+#trails-toolbar a,
+#symbols-toolbar a {
+  color: #7af6ff;
+  text-decoration: none;
+  background: rgba(2, 10, 18, 0.72);
+  border: 1px solid #2c6f88;
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer;
+}
+
+#editor-hint,
+#editor-status,
+#lab-hint,
+#lab-status,
+#melody-hint,
+#melody-status,
+#sprites-hint,
+#sprites-status,
+#shots-hint,
+#shots-status,
+#trails-hint,
+#trails-status,
+#symbols-hint,
+#symbols-status,
+.lab-note {
+  opacity: 0.75;
+  font-size: 0.78rem;
+}
+
+.lab-note {
+  margin: 0 0 8px;
+}
+
+#editor-panel,
+#lab-panel,
+#melody-panel,
+#sprites-panel,
+#shots-panel,
+#trails-panel,
+#symbols-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(380px, 100%);
+  height: 100%;
+  overflow: auto;
+  pointer-events: auto;
+  background: rgba(4, 10, 22, 0.94);
+  border-left: 1px solid #1e4a66;
+  padding: calc(12px + env(safe-area-inset-top)) 14px 28px;
+  font-size: 13px;
+}
+
+.editor-head h1,
+#editor-panel h2,
+#lab-panel h2,
+#melody-panel h2,
+#sprites-panel h2,
+#shots-panel h2,
+#trails-panel h2,
+#symbols-panel h2 {
+  margin: 0 0 8px;
+  letter-spacing: 0.12em;
+  font-size: 0.95rem;
+  color: #7af6ff;
+}
+
+#editor-panel h3 {
+  margin: 10px 0 6px;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+
+#editor-panel section,
+#lab-panel section,
+#melody-panel section,
+#sprites-panel section,
+#shots-panel section,
+#trails-panel section,
+#symbols-panel section {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #16344a;
+}
+
+.list {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.list-item,
+#editor-panel button,
+#editor-panel select,
+#editor-panel input,
+#editor-panel textarea,
+#lab-panel button,
+#lab-panel select,
+#lab-panel input,
+#melody-panel button,
+#melody-panel select,
+#melody-panel input,
+#sprites-panel button,
+#sprites-panel select,
+#sprites-panel input,
+#shots-panel button,
+#shots-panel select,
+#shots-panel input,
+#trails-panel button,
+#trails-panel select,
+#trails-panel input,
+#symbols-panel button,
+#symbols-panel select,
+#symbols-panel input {
+  font: inherit;
+  color: inherit;
+  background: #071422;
+  border: 1px solid #1e4a66;
+}
+
+.list-item,
+#editor-panel button,
+#sprites-panel button,
+#shots-panel button,
+#trails-panel button,
+#symbols-panel button {
+  cursor: pointer;
+  text-align: left;
+  padding: 6px 8px;
+}
+
+.list-item.is-selected,
+#sprites-panel button.is-selected,
+#shots-panel .list-item.is-selected,
+#trails-panel .list-item.is-selected,
+#symbols-panel button.is-selected {
+  border-color: #7af6ff;
+  background: #0b2a3c;
+}
+
+#editor-panel button.danger,
+#shots-panel button.danger,
+#trails-panel button.danger,
+#symbols-panel button.danger {
+  color: #ff9aa4;
+  border-color: #6a3340;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.range-cap {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.15em;
+}
+
+.range-cap:hover {
+  color: #9fd6ff;
+}
+
+.stack {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 110px;
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0;
+}
+
+.fields {
+  display: grid;
+  gap: 6px;
+}
+
+.point-row {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr 1fr;
+  gap: 4px;
+  align-items: end;
+  margin-bottom: 4px;
+}
+
+.point-row.is-selected {
+  outline: 1px solid #7af6ff;
+  outline-offset: 2px;
+}
+
+.point-row label {
+  display: grid;
+  gap: 2px;
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+
+#editor-panel input,
+#editor-panel select,
+#lab-panel input,
+#lab-panel select,
+#melody-panel input,
+#melody-panel select,
+#sprites-panel input,
+#sprites-panel select,
+#shots-panel input,
+#shots-panel select,
+#trails-panel input,
+#trails-panel select,
+#symbols-panel input,
+#symbols-panel select,
+#json-view {
+  width: 100%;
+  padding: 5px 6px;
+}
+
+#json-view {
+  min-height: 160px;
+  resize: vertical;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+#debug-overlay {
+  position: absolute;
+  left: 16px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 20;
+  pointer-events: none;
+  min-width: 280px;
+  max-width: min(420px, calc(100% - 32px));
+  padding: 10px 12px;
+  color: #d6f6ff;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+  text-shadow: 0 0 8px #19e7ff;
+  background: rgba(2, 10, 18, 0.72);
+  border: 1px solid #2c6f88;
+}
+
+#debug-overlay[hidden] {
+  display: none;
+}
+
+body.is-editor #debug-overlay,
+body.is-lab #debug-overlay,
+body.is-melody #debug-overlay,
+body.is-sprites #debug-overlay,
+body.is-shots #debug-overlay,
+body.is-trails #debug-overlay,
+body.is-symbols #debug-overlay {
+  bottom: auto;
+  top: calc(52px + env(safe-area-inset-top));
+}
+
+#debug-overlay .ok {
+  color: #7dffa8;
+}
+
+#debug-overlay .warn {
+  color: #ffe27a;
+}
+
+#debug-overlay .bad {
+  color: #ff8b8b;
+}
+
+#debug-overlay .muted {
+  color: #8aa4b3;
+  text-shadow: none;
+}
+
+#debug-markers,
+#debug-logs {
+  margin-top: 4px;
+  opacity: 0.9;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+#debug-logs {
+  margin: 6px 0 0;
+  max-height: 7.2em;
+  overflow: hidden;
+  font-family: inherit;
+  font-size: 0.7rem;
+}
+
+#debug-keys {
+  margin-top: 8px;
+  opacity: 0.65;
+  font-size: 0.68rem;
+}
+
+#lab-tick-line {
+  margin-top: 12px;
+}
+
+#lab-tick-line-grid {
+  display: grid;
+  gap: 1px;
+  align-items: end;
+  overflow-x: auto;
+  padding: 4px 0 2px;
+}
+
+.tick-lab {
+  font-size: 0.65rem;
+  opacity: 0.55;
+  text-align: right;
+  padding-right: 2px;
+}
+
+.tick-head {
+  font-size: 0.62rem;
+  opacity: 0.7;
+  text-align: center;
+}
+
+.tick-cell {
+  width: 100%;
+  min-width: 3px;
+  height: 8px;
+  border-radius: 1px;
+  background: #071422;
+  border: 1px solid #16344a;
+}
+
+.tick-load {
+  height: 14px;
+}
+
+.tick-cell.is-hot {
+  background: #7af6ff;
+  border-color: #7af6ff;
+}
+
+.tick-head.is-mid,
+.tick-cell.is-mid {
+  box-shadow: inset 0 0 0 1px #c9a227;
+}
+
+.tick-cell.is-due {
+  background: #2c6f88;
+  border-color: #4aa0bc;
+}
+
+.tick-cell.is-now,
+.tick-head.is-now {
+  outline: 1px solid #7af6ff;
+  outline-offset: 1px;
+}
+
+.tick-cell.is-due.is-now {
+  background: #7af6ff;
+  border-color: #7af6ff;
+}
+
+.mel-meter {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  opacity: 0.85;
+}
+
+#mel-impulse-track {
+  height: 8px;
+  background: #071422;
+  border: 1px solid #1e4a66;
+  position: relative;
+  overflow: hidden;
+}
+
+#mel-impulse-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  background: #7af6ff;
+}
+
+#mel-impulse-fill.is-neg {
+  background: #ff8b8b;
+}
+
+#mel-roll {
+  display: grid;
+  gap: 3px;
+}
+
+.mel-roll-row {
+  display: flex;
+  gap: 2px;
+  min-height: 14px;
+}
+
+.mel-cell {
+  min-width: 8px;
+  height: 14px;
+  border-radius: 1px;
+  background: #071422;
+  border: 1px solid #16344a;
+}
+
+.mel-cell.is-on {
+  background: #2c6f88;
+  border-color: #4aa0bc;
+}
+
+.mel-cell.mel-lane-0.is-on { background: hsl(6, 74%, 52%); border-color: hsl(6, 74%, 68%); }
+.mel-cell.mel-lane-1.is-on { background: hsl(78, 74%, 42%); border-color: hsl(78, 74%, 62%); }
+.mel-cell.mel-lane-2.is-on { background: hsl(151, 74%, 42%); border-color: hsl(151, 74%, 62%); }
+.mel-cell.mel-lane-3.is-on { background: hsl(223, 74%, 55%); border-color: hsl(223, 74%, 72%); }
+.mel-cell.mel-lane-4.is-on { background: hsl(295, 74%, 55%); border-color: hsl(295, 74%, 72%); }
+
+.mel-cell.is-now {
+  outline: 1px solid #7af6ff;
+  outline-offset: 1px;
+}
+
+.mel-cell.is-on.is-now {
+  animation: mel-flash 0.22s ease-out;
+}
+
+@keyframes mel-flash {
+  from {
+    transform: scaleY(1.8);
+    filter: brightness(1.85);
+  }
+  to {
+    transform: scaleY(1);
+    filter: brightness(1);
+  }
+}
+
+.spr-angles button {
+  min-width: 3.4em;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  #editor-toolbar,
+  #lab-toolbar,
+  #melody-toolbar,
+  #sprites-toolbar,
+#shots-toolbar,
+  #trails-toolbar,
+  #symbols-toolbar {
+    right: 0;
+  }
+
+  #editor-panel,
+  #lab-panel,
+  #melody-panel,
+  #sprites-panel,
+#shots-panel,
+  #trails-panel,
+  #symbols-panel {
+    top: auto;
+    height: 48%;
+    width: 100%;
+    border-left: 0;
+    border-top: 1px solid #1e4a66;
+  }
+}
+

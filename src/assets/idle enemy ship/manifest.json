@@ -1,0 +1,25 @@
+{
+  "generator": "SpriteBrew",
+  "version": "1.0",
+  "frameSize": {
+    "width": 64,
+    "height": 64
+  },
+  "animations": [
+    {
+      "name": "IDLE",
+      "type": "idle",
+      "fps": 6,
+      "loop": true,
+      "frameCount": 6,
+      "files": [
+        "idle_00.png",
+        "idle_01.png",
+        "idle_02.png",
+        "idle_03.png",
+        "idle_04.png",
+        "idle_05.png"
+      ]
+    }
+  ]
+}
